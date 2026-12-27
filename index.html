@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bottle cap wall</title>
+<meta name="claude:search" content="A bottle cap collection tracker with 351 beer, cider and soda caps hung on five wooden map boards. Pick a cap on a board or search the grid, and each cap opens its own page with its picture, maker, lettering and collector notes. Add new caps with a photo, name the unknown ones, and mark spares to trade. Also known as a crown cap catalog, beer cap map or breweriana collection.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#bf2c24">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><symbol id="crown" viewBox="-50 -50 100 100"><path id="crown-path"/></symbol></svg>
+<a class="skip" href="#main-start">Skip to the caps</a>
+<header id="top">
+  <a class="brand" href="#caps">Cap wall</a>
+  <nav id="nav" aria-label="Sections">
+    <a href="#caps">Caps</a>
+    <a href="#makers">Makers</a>
+    <a href="#unknown">Unknown <span id="unknown-count"></span></a>
+    <a href="#backup">Backup</a>
+  </nav>
+  <a class="btn" id="add-link" href="#add">Add a cap</a>
+</header>
+<p id="problem" role="status" hidden></p>
+<main id="main" tabindex="-1">
+  <section class="band"><div class="wide"><h1>Bottle cap wall</h1><p>Loading the caps.</p></div></section>
+</main>
+<footer id="foot"><div class="wide"><p id="saved-where"></p></div></footer>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
