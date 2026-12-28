@@ -276,6 +276,8 @@ dd { margin: 0; font-weight: 650; overflow-wrap: break-word }
   .about { display: block; margin-top: 18px }
   .board { width: min(100%, calc(max(430px, 100vh - 190px) * var(--ratio))) }
 }
+/* a tablet held upright: short buttons, so the whole menu fits */
+@media (min-width: 601px) and (max-width: 899px) { #check-link span, #add-link span { display: none } #nav a { padding: 0 8px } }
 @media (max-width: 600px) {
   #top { flex-wrap: wrap; padding-bottom: 4px }
   .brand { margin-right: auto }
