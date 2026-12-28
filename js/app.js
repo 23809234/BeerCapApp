@@ -26,7 +26,7 @@ const crown = (c, eager) => `<span class="crown" style="--e:${h(c.edge || COLORS
 const byline = c => c.mk?.name || (c.sure === 'no' ? 'Not identified' : 'Maker unknown');
 const tile = c => `<li><a href="#cap-${h(c.id)}">${crown(c)}<b>${h(c.name)}</b><small>${h(byline(c))}${c.sure === 'guess' ? ', best guess' : ''}</small>${c.fav || c.spares > 0 ? `<small class="mark">${[c.fav && 'Favorite', c.spares > 0 && plural(c.spares, 'spare')].filter(Boolean).join(', ')}</small>` : ''}</a></li>`;
 const grid = (caps, cls = '') => `<ul class="grid ${cls}">${caps.map(tile).join('')}</ul>`;
-const field = c => (col.board(c.spots[0]?.[0]) || { color: '#2b2f33' }).color;
+const field = c => (col.board(c.spots[0]?.[0]) || { color: '#4a3324' }).color;
 const options = (list, now) => list.map(([v, t]) => `<option value="${h(v)}"${String(now ?? '') === String(v) ? ' selected' : ''}>${h(t)}</option>`).join('');
 
 function boardHTML(b, mark) {
@@ -353,9 +353,9 @@ function draw(keepScroll) {
   else if (name === 'edit' && rest) editor(rest);
   else if (name === 'backup') backup();
   else home();
-  const color = main.dataset.field || col.board(board)?.color || '#bf2c24';
+  const color = main.dataset.field || col.board(board)?.color || '#7a1e26';
   document.documentElement.style.setProperty('--field', color);
-  $('meta[name=theme-color]').content = color;
+  $('meta[name=theme-color]').content = getComputedStyle($('#top')).backgroundColor;
   const section = { cap: 'caps', board: 'caps', maker: 'makers', edit: 'caps' }[name] || name || 'caps';
   $$('#nav a').forEach(a => a.getAttribute('href') === '#' + section ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const n = col.caps.filter(c => c.sure === 'no').length;
