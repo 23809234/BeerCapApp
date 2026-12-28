@@ -18,16 +18,22 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-To put it online, use any static host. For GitHub Pages: Settings, Pages, deploy from a branch, root folder.
+## Put it online
+
+Any static host works. For GitHub Pages: Settings, Pages, Deploy from a branch, pick the branch and the root folder. Every push to that branch then updates the site. On a free GitHub plan the repository has to be public.
+
+## Put it on an iPad
+
+Open the site in Safari, tap Share, then Add to Home Screen. Always use it from that icon: Safari and the home screen app each keep their own changes. It needs a connection to open. Left in the background for 20 minutes or more, it loads the newest version when reopened.
 
 ## Where changes are saved
 
 | Where the app runs | Changes are saved |
 | --- | --- |
 | Published on claude.ai | With the page, on every device |
-| Anywhere else | In that browser only (IndexedDB) |
+| Anywhere else | On that device, in that browser or home screen app only (IndexedDB) |
 
-Use the Backup page to move changes from one to the other. The files in `data/` are never changed by the app.
+Use the Backup page to move changes from one to the other. The files in `data/` are never changed by the app, and updating the site does not touch saved changes. They are matched to caps by `id`, so do not rename an `id`.
 
 ## Files
 

@@ -16,6 +16,7 @@ $('#crown-path').setAttribute('d', Array.from({ length: 252 }, (_, i) => {
 
 const NONE = { q: '', kind: '', color: '', from: '', board: '', show: '', sort: '' };
 let col, store = null, storeReady, board = remember('board') || 'big-names', filters = { ...NONE, ...remember('filters') };
+const AWAY = 20 * 60 * 1000;
 let placing = null, homeScroll = 0, view = '', draft = null, crop = null, shown = [];
 
 /* ---------- pieces ---------- */
@@ -295,6 +296,11 @@ async function download(filename, data, type) {
     try { await d.save({ filename, data: new Blob([data], { type }) }); } catch { /* the viewer said no */ }
     return;
   }
+  // On a phone or tablet the share sheet saves to Files. A home screen app may have no download list.
+  const file = new File([data], filename, { type });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([data], { type })), download: filename });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -441,6 +447,17 @@ function peek(id) {
 }
 main.addEventListener('pointerover', e => { const s = e.pointerType === 'mouse' && e.target.closest('.hero .spot'); if (s) peek(s.dataset.cap); });
 
+// A home screen app can stay open for weeks. Coming back after a while loads the newest version,
+// unless something is half done or there is no connection. The claude.ai page updates itself.
+let left = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { left = Date.now(); return; }
+  if (window.claude?.use || !left || Date.now() - left < AWAY) return;
+  const busy = () => draft || crop?.ready || placing;
+  if (busy()) return;
+  try { if ((await fetch('./', { method: 'HEAD', cache: 'no-store' })).ok && !busy()) location.reload(); } catch { /* offline: stay as is */ }
+});
+
 /* ---------- start ---------- */
 
 const get = async f => { const r = await fetch(`data/${f}.json`); if (!r.ok) throw new Error(f); return r.json(); };
@@ -463,7 +480,7 @@ try {
   }, text => { $('#problem').textContent = text; $('#problem').hidden = !text; }).then(s => {
     store = s;
     document.documentElement.dataset.mode = s.mode;
-    $('#saved-where').textContent = { hosted: 'Changes are saved with this page, on every device you open it on.', local: 'Changes are saved in this browser only. Download a backup to move them.', readonly: 'View only. Changes cannot be saved here.' }[s.mode];
+    $('#saved-where').textContent = { hosted: 'Changes are saved with this page, on every device you open it on.', local: 'Changes are saved on this device only. Download a backup now and then.', readonly: 'View only. Changes cannot be saved here.' }[s.mode];
     if (s.mode === 'readonly') $('#add-link').hidden = true;
     return s;
   });

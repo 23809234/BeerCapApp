@@ -84,9 +84,11 @@ async function local(onRecords) {
   const urls = new Map([...photos].map(([k, b]) => [k, URL.createObjectURL(b)]));
   const tell = () => onRecords(new Map(records));
   const ready = new Promise(ok => setTimeout(() => { tell(); ok(); }));
+  let asked = false; // ask the browser once not to clear these changes when space runs low
+  const keep = () => { if (!asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); } };
   return {
     mode: 'local', photos: true, ready,
-    put: async (id, rec) => { await run('caps', 'readwrite', s => s.put(rec, id)); records.set(id, rec); tell(); },
+    put: async (id, rec) => { keep(); await run('caps', 'readwrite', s => s.put(rec, id)); records.set(id, rec); tell(); },
     remove: async id => { await run('caps', 'readwrite', s => s.delete(id)); records.delete(id); tell(); },
     putPhoto: async blob => {
       const ref = 'photo-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
