@@ -9,24 +9,29 @@ const VIEW = `
 uniform mat3 turn; uniform vec2 center, view, shift; uniform float scale, far;
 vec4 place(vec3 p) { vec3 q = turn * (p - vec3(center, 0.)); float w = (far - q.z) / far; return vec4(q.xy * scale * 2. / view + shift * w, 0., w); }`;
 
-// The wood: one sheet. Where the picture is see-through, look along the line of sight for the cut edge below.
+// The wood: one sheet. Where the picture is see-through, look along the line of sight for the cut edge below, then for the shadow on the wall.
+// Most of the time goes here, so clear pixels stop as early as they can.
 const WOOD = [`#version 300 es
 ${VIEW}
-uniform vec2 size; uniform float depth, margin; in vec2 corner; out vec3 p;
-void main() { p = vec3(corner * (size * .5 + margin), depth); gl_Position = place(p); }`, `#version 300 es
+uniform vec2 size; uniform float margin; in vec2 corner; out vec3 p;
+void main() { p = vec3(corner * (size * .5 + margin), 0); gl_Position = place(p); }`, `#version 300 es
 precision highp float;
-uniform sampler2D pic; uniform vec2 size; uniform vec3 eye; uniform float thick, glow; uniform bool shade; in vec3 p; out vec4 color;
+uniform sampler2D pic; uniform vec2 size; uniform vec3 eye; uniform float thick, wall, glow; in vec3 p; out vec4 color;
 vec4 at(vec2 q, float lod) { vec2 uv = vec2(q.x, -q.y) / size + .5; if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1)))) return vec4(0); return textureLod(pic, uv, lod); }
 void main() {
-  if (shade) { float a = 0.; for (int i = 0; i < 9; i++) a += at(p.xy + vec2(i % 3 - 1, i / 3 - 1) * 14., 4.).a; color = vec4(0, 0, 0, a / 9. * .42); return; }
-  vec2 uv = vec2(p.x, -p.y) / size + .5; float lod = max(0., log2(length(fwidth(uv) * size)) - .5);
+  vec2 uv = vec2(p.x, -p.y) / size + .5; float pixel = length(fwidth(uv) * size), lod = max(0., log2(pixel) - .5);
   color = at(p.xy, lod); color.rgb *= glow;
   if (color.a > .97) return;
-  vec3 dir = p - eye; vec2 hop = dir.xy / -dir.z * thick / 20.;
-  for (int i = 1; i <= 20; i++) {
-    float a = at(p.xy + hop * float(i), lod).a;
-    if (a > .5) { vec3 edge = mix(vec3(.30, .18, .10), vec3(.13, .075, .045), float(i) / 20.); color += vec4(edge, 1) * (1. - color.a); return; }
+  vec3 dir = p - eye; vec2 slope = dir.xy / -dir.z; float reach = length(slope) * thick;
+  if (at(p.xy + slope * thick * .5, max(3., log2(reach + 1.))).a > .004) {
+    float n = clamp(ceil(reach / pixel), 1., 20.);
+    for (float i = 1.; i <= n; i++) {
+      float a = at(p.xy + slope * thick * i / n, lod).a;
+      if (a > .5) { vec3 edge = mix(vec3(.30, .18, .10), vec3(.13, .075, .045), i / n); color += vec4(edge, 1) * (1. - color.a); return; }
+    }
   }
+  vec2 q = p.xy + slope * wall; float a = at(q + vec2(9, 9), 4.5).a + at(q + vec2(-9, 9), 4.5).a + at(q + vec2(9, -9), 4.5).a + at(q - 9., 4.5).a;
+  color += vec4(0, 0, 0, a * .105) * (1. - color.a);
 }`];
 
 // Round pieces: the sides of a cap as stacked discs, its face, and the ring around the picked cap.
@@ -40,9 +45,10 @@ const vec3 LAMP = normalize(vec3(-.35, .6, 1.)); const vec3 HALF = normalize(LAM
 void main() {
   float d = length(q), f = max(fwidth(d), 1e-4);
   if (mode == 2) { float wide = clamp(1.3 * f, .035, .08), a = smoothstep(f, -f, abs(d - .99 - wide) - wide); color = vec4(.886, .706, .361, 1) * a; return; }
-  if (mode == 0) { // side: crimped at the bottom, round at the top
-    float low = 1. - tint.a, rim = 1. + .07 * low + .022 * low * cos(21. * atan(q.y, q.x)), a = smoothstep(f, -f, d - rim);
-    float lit = .62 + .38 * dot(normalize(turn * vec3(q / max(d, .01), .35)), LAMP) + .12 * cos(21. * atan(q.y, q.x));
+  if (mode == 0) { // side: crimped at the bottom, round at the top. Only the outer ring can be seen past the disc above
+    if (d < .86 || d > 1.11) { color = vec4(0); return; }
+    float low = 1. - tint.a, crimp = cos(21. * atan(q.y, q.x)), rim = 1. + .07 * low + .022 * low * crimp, a = smoothstep(f, -f, d - rim);
+    float lit = .62 + .38 * dot(normalize(turn * vec3(q / max(d, .01), .35)), LAMP) + .12 * crimp;
     color = vec4(tint.rgb * lit * (1. - .45 * low), 1) * a; return;
   }
   float a = smoothstep(f, -f, d - .985);
@@ -56,7 +62,7 @@ export function fullView(box, { board, spots, holes, start, keep, tap, hover }) 
   const canvas = box.querySelector('canvas'), $ = s => box.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W = board.w, H = board.h, lift = 0.3;
   let gl, wood, disc, buf, woodPic, pics = new Map(), woodImg = null, dead = false, frame = 0, moving = 0, loading = 0;
-  let list = [], open = [], vw = 1, vh = 1, dpr = 1, fit = 1, most = 1, shiftY = 0, picked = '', mode = 'tilt', chosen = false;
+  let list = [], open = [], vw = 1, vh = 1, dpr = 0, fit = 1, most = 1, shiftY = 0, picked = '', mode = 'tilt', chosen = false;
   const now = { x: 0, y: 0, k: 1, a: 0, b: 0, ...start }; // center, zoom (1 is the whole board), tilt up and tilt sideways
   const s = () => fit * now.k, far = () => 1.25 * Math.max(vw, vh) / s();
 
@@ -137,8 +143,7 @@ export function fullView(box, { board, spots, holes, start, keep, tap, hover }) 
     for (const i of [1, 2]) gl.disableVertexAttribArray(i);
     gl.bindTexture(gl.TEXTURE_2D, woodPic);
     gl.uniform1f(wood.u.thick, thick); gl.uniform3f(wood.u.eye, eye[0] + now.x, eye[1] + now.y, eye[2]); gl.uniform1f(wood.u.glow, 1 + .16 * (R[1][2] * .8 - R[0][2] * .5));
-    gl.uniform1i(wood.u.shade, 1); gl.uniform1f(wood.u.depth, -thick - r0 * 1.1); gl.uniform1f(wood.u.margin, 60); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.uniform1i(wood.u.shade, 0); gl.uniform1f(wood.u.depth, 0); gl.uniform1f(wood.u.margin, thick * 3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform1f(wood.u.wall, thick + r0 * 1.1); gl.uniform1f(wood.u.margin, 40 + r0 * 3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (!list.length) return;
     common(disc, R); gl.uniform1f(disc.u.lift, lift);
     const n = list.length;
@@ -153,6 +158,7 @@ export function fullView(box, { board, spots, holes, start, keep, tap, hover }) 
     if (p >= 0) { gl.uniform1i(disc.u.mode, 2); discs(n * SIDES + p, 1); }
   }
   const ask = () => { frame ||= requestAnimationFrame(() => { frame = 0; paint(); fetchPics(); }); };
+  const resize = () => { canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); };
 
   /* The cap pictures are much sharper than the board picture. Up close, the ones on screen are used instead. */
   function fetchPics() {
@@ -186,7 +192,14 @@ export function fullView(box, { board, spots, holes, start, keep, tap, hover }) 
   function glide(goal, ms = 420, done) {
     cancelAnimationFrame(moving);
     if (still) { Object.assign(now, goal); settle(); return done?.(); }
-    const from = { ...now }, t0 = performance.now(), tick = t => { const e = EASE(clamp((t - t0) / ms, 0, 1)); for (const i in goal) now[i] = from[i] + (goal[i] - from[i]) * e; settle(); if (t - t0 < ms && !dead) moving = requestAnimationFrame(tick); else done?.(); };
+    const from = { ...now }, t0 = performance.now(), gaps = []; let was = t0;
+    const tick = t => {
+      const e = EASE(clamp((t - t0) / ms, 0, 1)); for (const i in goal) now[i] = from[i] + (goal[i] - from[i]) * e;
+      gaps.push(t - was); was = t; settle();
+      if (t - t0 < ms && !dead) { moving = requestAnimationFrame(tick); return; }
+      if (!dead && dpr > 1 && gaps.length > 2 && gaps.sort((a, b) => a - b)[gaps.length >> 1] > 28) { dpr = Math.max(1, dpr * .7); resize(); paint(); } // it cannot keep up: fewer pixels from now on
+      done?.();
+    };
     moving = requestAnimationFrame(tick);
   }
   function glideZoom(k, px, py) { // zoom towards a point, in steps
@@ -251,7 +264,7 @@ export function fullView(box, { board, spots, holes, start, keep, tap, hover }) 
   canvas.addEventListener('webglcontextrestored', () => { if (!dead && setup()) ask(); });
   const watch = new ResizeObserver(() => {
     const b = canvas.getBoundingClientRect(); if (!b.width) return;
-    vw = b.width; vh = b.height; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+    vw = b.width; vh = b.height; dpr ||= Math.min(2, devicePixelRatio || 1); resize();
     const top = $('.bigview-top').offsetHeight + 8, low = $('.bigview-low').offsetHeight + 12;
     fit = Math.min((vw - 24) / W, (vh - top - low) / H); shiftY = (low - top) / 2; if (fit <= 0) fit = Math.min(vw / W, vh / H);
     most = Math.max(2, Math.min(vw, vh) * .72 / (2 * (list[0]?.r || W * .022)) / fit);
