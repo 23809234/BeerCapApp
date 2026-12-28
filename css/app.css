@@ -186,8 +186,10 @@ dd { margin: 0; font-weight: 650; overflow-wrap: break-word }
   .split { grid-template-columns: 1fr 1fr }
   .edit { grid-template-columns: 280px 1fr }
   .photo { justify-self: start }
-  #zoom { display: none }
 }
+/* A mouse can hit the small caps on a wide screen. A finger on a tablet needs the zoom. */
+@media (min-width: 760px) and (pointer: fine) { #zoom { display: none } }
+@media (min-width: 600px) and (pointer: coarse) { .zoomed .board { width: max(1700px, 100%) } }
 @media (min-width: 1080px) {
   .hero .wide { grid-template-columns: 250px 1fr; align-items: start }
   .hero .intro { padding-top: 20px }
