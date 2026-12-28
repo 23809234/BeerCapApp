@@ -1,6 +1,8 @@
 import { Collection, KINDS, COLORS, CLOSURES, CONDITIONS, SURE, SETTINGS, slug, place } from './collection.js';
 import { openStore } from './store.js';
 import { cropper } from './cropper.js';
+import { loadMap, mapView } from './map.js';
+import { checkView } from './check.js';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -18,6 +20,7 @@ const NONE = { q: '', kind: '', color: '', from: '', board: '', show: '', sort: 
 let col, store = null, storeReady, board = remember('board') || 'big-names', filters = { ...NONE, ...remember('filters') };
 const AWAY = 20 * 60 * 1000;
 let placing = null, homeScroll = 0, view = '', draft = null, crop = null, shown = [];
+let live = null, handed = null; // the open map or camera view, and a photo handed on from the camera
 
 /* ---------- pieces ---------- */
 
@@ -239,8 +242,14 @@ function editor(id, hole) {
   if (b) main.dataset.field = b.color;
   crop = cropper($('.cut'), null);
   crop.ready = false;
+  if (handed && !id) { const photo = handed; handed = null; takePhoto(photo); }
   if (store && !store.photos) { $('.file').hidden = true; $('#photo-note').hidden = false; $('#photo-note').textContent = 'Only editors of this page can add photos.'; }
   document.title = `${id ? 'Edit cap' : 'Add a cap'} · Bottle cap wall`;
+}
+
+async function takePhoto(file) {
+  try { $('.cut').hidden = false; $('.now').hidden = true; await crop.load(file); crop.ready = true; }
+  catch (x) { $('.cut').hidden = true; $('.now').hidden = false; crop.ready = false; toast(x.message); }
 }
 
 async function submitCap(form) {
@@ -273,6 +282,38 @@ async function removeCap(id) {
     draft = null; location.hash = 'caps';
     toast(`Removed ${c.name}.`, () => attempt(() => before ? store.put(id, before) : store.remove(id), `${c.name} is back.`));
   }
+}
+
+/* ---------- map and camera ---------- */
+
+async function map() {
+  main.innerHTML = '<section class="band"><div class="wide"><h1>Where they come from</h1><p class="lead">Loading the map.</p></div></section>';
+  try { await loadMap(); } catch { if (view === 'map') missing('The map did not load. Check the connection and try again.'); return; }
+  if (view !== 'map' || live) return;
+  live = mapView({ main, col, h, crown, plural, remember, kinds: KINDS, seeAll: f => { filters = { ...NONE, ...f }; remember('filters', filters); homeScroll = 0; location.hash = 'caps'; toList = true; } });
+}
+let toList = false;
+
+function check() {
+  live = checkView({ main, caps: () => col.caps, src, h, crown, byline, offline: async () => (await savedOffline() ? 'Saved on this device, so it works without a signal.' : ''),
+    addPhoto: blob => { if (store?.mode === 'readonly' || !store?.photos) return toast('Photos cannot be added in this view.'); handed = blob; location.hash = 'add'; } });
+}
+
+// Outside claude.ai, a copy of the app is kept on the device so it opens without a signal.
+const pictures = () => [...col.seed.map(c => `img/caps/${c.id}.webp`), ...col.boards.map(b => b.img)];
+async function savedOffline() {
+  if (window.claude?.use || !navigator.serviceWorker?.controller) return false;
+  const have = new Set((await (await caches.open('cap-wall')).keys()).map(r => new URL(r.url).pathname));
+  return pictures().every(p => have.has(new URL(p, location.href).pathname));
+}
+async function saveOffline() {
+  if (window.claude?.use || !('serviceWorker' in navigator)) return;
+  try {
+    await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    const copy = await caches.open('cap-wall'), have = new Set((await copy.keys()).map(r => new URL(r.url).pathname));
+    const lanes = pictures().filter(p => !have.has(new URL(p, location.href).pathname)).values();
+    await Promise.all(Array.from({ length: 4 }, async () => { for (const p of lanes) try { await copy.add(p); } catch { /* next time */ } }));
+  } catch { /* private window or no room: the app still works online */ }
 }
 
 /* ---------- backup ---------- */
@@ -337,10 +378,12 @@ async function importAll(file) {
 function missing(text) { main.innerHTML = `<section class="band"><div class="wide"><h1>Not here</h1><p class="lead">${h(text)}</p><p class="acts"><a class="btn" href="#caps">See all caps</a></p></div></section>`; }
 
 function draw(keepScroll) {
-  const at = location.hash.slice(1) || 'caps', [, name, rest] = at.match(/^(caps|board|cap|makers|maker|unknown|add|edit|backup|main-start)(?:-(.+))?$/) || [];
+  const at = location.hash.slice(1) || 'caps', [, name, rest] = at.match(/^(caps|board|cap|makers|maker|unknown|map|check|add|edit|backup|main-start)(?:-(.+))?$/) || [];
   if (at === 'main-start') return;
   if (view === 'caps' && !keepScroll) homeScroll = scrollY;
   const was = view;
+  if (keepScroll && live && view === at) { live.refresh(); return; }
+  live?.leave(); live = null;
   view = name === 'board' ? 'caps' : at;
   delete main.dataset.field;
   document.title = 'Bottle cap wall';
@@ -349,6 +392,8 @@ function draw(keepScroll) {
   else if (name === 'makers') makers();
   else if (name === 'maker' && rest) makerPage(rest);
   else if (name === 'unknown') unknown();
+  else if (name === 'map') map();
+  else if (name === 'check') check();
   else if (name === 'add') editor('', col.board((rest || '').replace(/-\d+$/, ''))?.holes[rest.match(/\d+$/)] ? rest : '');
   else if (name === 'edit' && rest) editor(rest);
   else if (name === 'backup') backup();
@@ -363,6 +408,7 @@ function draw(keepScroll) {
   refill();
   if (keepScroll) return;
   scrollTo(0, view === 'caps' && name !== 'board' && was !== 'caps' ? homeScroll : 0);
+  if (toList) { toList = false; $('#main-start')?.scrollIntoView(); }
   if (was) main.focus({ preventScroll: true });
 }
 
@@ -388,11 +434,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.closest('#narrow') && t.id in filters) { filters[t.id] = t.value; results(); }
-  if (t.id === 'f-file' && t.files[0]) {
-    try { $('.cut').hidden = false; $('.now').hidden = true; await crop.load(t.files[0]); crop.ready = true; }
-    catch (x) { $('.cut').hidden = true; $('.now').hidden = false; crop.ready = false; toast(x.message); }
-    t.value = '';
-  }
+  if (t.id === 'f-file' && t.files[0]) { const file = t.files[0]; t.value = ''; await takePhoto(file); }
   if (t.id === 'restore' && t.files[0]) { const file = t.files[0]; t.value = ''; let n; if (await attempt(async () => { n = await importAll(file); })) toast(`Restored ${plural(n, 'saved change')}.`); }
 });
 document.addEventListener('submit', async e => {
@@ -482,6 +524,7 @@ try {
     document.documentElement.dataset.mode = s.mode;
     $('#saved-where').textContent = { hosted: 'Changes are saved with this page, on every device you open it on.', local: 'Changes are saved on this device only. Download a backup now and then.', readonly: 'View only. Changes cannot be saved here.' }[s.mode];
     if (s.mode === 'readonly') $('#add-link').hidden = true;
+    if (s.mode === 'local') setTimeout(saveOffline, 1500);
     return s;
   });
 } catch {

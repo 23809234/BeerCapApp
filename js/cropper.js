@@ -46,6 +46,15 @@ export function cropper(root, onChange) {
       x = (VIEW - img.width * base) / 2; y = (VIEW - img.height * base) / 2; moved();
     },
     clear() { img = null; },
+    // The picture with room around the circle, for matching: the circle's radius is 0.4 of the side
+    shot(size) {
+      if (!img) return null;
+      const c = document.createElement('canvas'), k = size * 0.8 / VIEW, off = size * 0.1; c.width = c.height = size;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#777'; g.fillRect(0, 0, size, size); g.imageSmoothingQuality = 'high';
+      g.drawImage(img, off + x * k, off + y * k, img.width * scale() * k, img.height * scale() * k);
+      return c;
+    },
     async blob() {
       if (!img) return null;
       const c = document.createElement('canvas'); c.width = c.height = OUT;
