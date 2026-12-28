@@ -38,7 +38,7 @@ The camera needs `https` (or `localhost`). The photo is compared on the device a
 | 0.55 to 0.70 | Not sure, compare these |
 | Under 0.55 | No close match, it may be new |
 
-The scores come from second photos of 57 of these caps, turned, tilted and blurred on purpose. The right cap came first 93 to 95% of the time. At 0.70, about 69% of caps in the collection got the top answer, and about 8% of caps that were not in it got the top answer too, mostly the same design in another color. That is why the pictures are always shown side by side. It has not been measured on store photos yet.
+The scores were measured on 413 cap views from 38 new photos of the boards, leaving out the view each cap picture was made from. The right cap came first 91% of the time and was in the top three 94% of the time. At 0.70, 83% got the top answer. If the cap had not been in the collection, 10% would still have got it, mostly from the same design in another color. That is why the pictures are always shown side by side. Strong glare from a lamp is the main cause of misses. Seven loose caps on a table were also tried: the two that are in the collection got the top answer, and none of the other five did.
 
 A photo of a cap added in the app is used for matching as well, on the device where it was added.
 
