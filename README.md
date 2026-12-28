@@ -4,6 +4,7 @@ A web app for bottle cap collectors. It opens with a real collection: 352 caps (
 
 - Every cap has its own page: picture, maker, kind, lettering, notes and where it hangs.
 - Click a cap on a board to open it, or an open hole to add one there.
+- Open a board full screen to zoom, move and tilt it in 3D.
 - Search and filter by name, maker, country, color, kind or board.
 - See where they come from on a world map, by country, US state and brewery.
 - Point the camera at a cap in a store to see if it is already in the collection.
@@ -27,6 +28,17 @@ Any static host works. For GitHub Pages: Settings, Pages, Deploy from a branch, 
 ## Put it on an iPad or phone
 
 Open the site in Safari, tap Share, then Add to Home Screen. Always use it from that icon: Safari and the home screen app each keep their own changes. Open it once on Wi-Fi and leave it open for about a minute: it keeps a copy of itself and every cap picture, and then opens without a signal. When online, it always uses the newest files. Left in the background for 20 minutes or more, it loads the newest version when reopened.
+
+## Boards full screen
+
+| | Touch | Mouse | Keys |
+| --- | --- | --- | --- |
+| Tilt | Drag | Drag, or right-drag at any time | Arrows, or Shift and arrows |
+| Zoom | Pinch, or double tap the wood | Wheel, or double click the wood | + and - |
+| Move | Drag once zoomed in | Drag once zoomed in | Arrows once zoomed in |
+| Start over | Reset | Reset | 0 |
+
+The Tilt and Move buttons fix what dragging does. The wood edge and the raised caps are drawn from the flat board picture, so a board needs no extra files. Up close, the separate cap pictures are used because they are sharper. It needs WebGL 2 (Safari 15 or newer); without it, the board only has a Zoom in button.
 
 ## Checking a cap with the camera
 
@@ -65,6 +77,7 @@ Use the Backup page to move changes from one to the other. The files in `data/` 
 | `js/store.js` | Saving, on claude.ai or in the browser |
 | `js/cropper.js` | Photo crop and zoom |
 | `js/map.js` | The world map |
+| `js/full.js` | Boards full screen, in 3D |
 | `js/match.js` | Compares a photo with the cap pictures |
 | `js/check.js` | The camera page |
 | `js/app.js` | Pages and events |

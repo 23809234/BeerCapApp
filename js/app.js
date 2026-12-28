@@ -3,6 +3,7 @@ import { openStore } from './store.js';
 import { cropper } from './cropper.js';
 import { loadMap, mapView } from './map.js';
 import { checkView } from './check.js';
+import { fullView, canTilt } from './full.js';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -74,7 +75,7 @@ function home() {
     <div class="stage">
       ${placing ? `<p class="placing"><span>Pick an open hole for <b>${h(col.byId.get(placing)?.name)}</b>.</span> <button type="button" class="btn" data-do="stop-placing">Cancel</button></p>` : ''}
       <div class="viewport${placing ? ' picking' : ''}">${boardHTML(b)}</div>
-      <div class="under"><p id="peek">${b.holes.length ? `Pick a cap to open its page, or an open hole to add one.` : 'Pick a cap to open its page.'}</p><button type="button" class="ghost" id="zoom" data-do="zoom" aria-pressed="false">Zoom in</button></div>
+      <div class="under"><p id="peek">${b.holes.length ? `Pick a cap to open its page, or an open hole to add one.` : 'Pick a cap to open its page.'}</p>${canTilt() ? `<a class="ghost" id="open-full" href="#full-${b.id}">Full screen</a>` : '<button type="button" class="ghost" id="zoom" data-do="zoom" aria-pressed="false">Zoom in</button>'}</div>
     </div>
   </div></section>
   <section class="list" id="main-start"><div class="wide">
@@ -112,6 +113,45 @@ function results() {
   $('#count').innerHTML = `${on ? `${plural(shown.length, 'cap')} of ${col.caps.length}` : `${plural(shown.length, 'different cap')}`}${on ? ' <button type="button" class="link" data-do="clear">Clear filters</button>' : ''}`;
   $('#results').innerHTML = shown.length ? grid(shown) : `<p class="empty">No caps match. Try fewer words, or clear the filters.</p>`;
   remember('filters', filters);
+}
+
+/* ---------- one board on the whole screen ---------- */
+
+const views = {}; // where each board was left, so Back returns to the same spot
+function full(id, was) {
+  const b = col.board(id), touch = matchMedia('(hover:none)').matches, hole = 'or an open hole to add one';
+  const hint = placing ? `<span>Pick an open hole for <b>${h(col.byId.get(placing)?.name)}</b>.</span>` : touch ? `Drag to tilt. Pinch to zoom, then drag to move. Tap a cap for its name${b.holes.length ? `, ${hole}` : ''}.` : `Drag to tilt. Scroll to zoom, then drag to move. Click a cap to open it${b.holes.length ? `, ${hole}` : ''}.`;
+  main.innerHTML = `<section class="bigview" style="--field:${b.color}">
+    <canvas tabindex="0" role="img" aria-label="${h(b.name)} board with ${plural(col.onBoard(id).length, 'cap')}. Arrow keys tilt or move it, plus and minus zoom."></canvas>
+    <div class="bigview-top"><h1>${h(b.name)}</h1><a class="ghost" id="close-full" href="#board-${b.id}">Close</a></div>
+    <div class="bigview-low"><p id="peek">${hint}</p><div class="tools">
+      <span role="group" aria-label="What dragging does"><button type="button" data-act="tilt" aria-pressed="true">Tilt</button><button type="button" data-act="move" aria-pressed="false">Move</button></span>
+      <span role="group" aria-label="Zoom"><button type="button" data-act="out" aria-label="Zoom out">&minus;</button><button type="button" data-act="in" aria-label="Zoom in">+</button></span>
+      <button type="button" data-act="flat">Reset</button></div></div>
+  </section>`;
+  const spots = () => col.onBoard(id).flatMap(c => c.spots.filter(s => s[0] === id).map(s => ({ id: c.id, x: s[1], y: s[2], r: s[3], src: src(c), edge: /^#[0-9a-f]{6}$/i.test(c.edge) ? c.edge : COLORS[c.color] || '#888888', own: !!c.hole && !(c.at || []).includes(s) })));
+  const holes = () => (store?.mode === 'readonly' ? [] : b.holes.map((s, n) => ({ hole: `${id}-${n}`, x: s[0], y: s[1], r: s[2] })).filter((_, n) => !col.inHole(id, n)));
+  const board3d = fullView($('.bigview'), {
+    board: b, spots: spots(), holes: holes(), start: views[id], keep: v => { views[id] = v; },
+    hover: c => { if (c && !placing && peek.id !== c.id) { peek(c.id); board3d.pick(c.id); } },
+    tap: (c, by) => {
+      if (c.hole) return placing ? putInHole(c.hole) : (location.hash = 'add-' + c.hole);
+      if (placing) return;
+      if (by === 'mouse' || peek.id === c.id) location.hash = 'cap-' + c.id; else { peek(c.id); board3d.pick(c.id); }
+    },
+  });
+  if (!board3d) { location.replace('#board-' + id); return; }
+  peek.id = '';
+  $('#top').inert = true; document.documentElement.classList.add('still');
+  $('#close-full').onclick = e => { if (views.back === id) { e.preventDefault(); history.back(); } };
+  if (was === 'caps') views.back = id; else if (!was) views.back = '';
+  live = { ...board3d, refresh: () => board3d.set(spots(), holes()), leave() { board3d.leave(); $('#top').inert = false; document.documentElement.classList.remove('still'); } };
+  document.title = `${b.name} board · Bottle cap wall`;
+  main.dataset.field = b.color;
+}
+async function putInHole(hole) {
+  const cap = placing; placing = null;
+  if (await attempt(() => save(cap, { hole }), 'It is on the board.')) location.hash = 'cap-' + cap; else draw(true);
 }
 
 /* ---------- one cap ---------- */
@@ -378,7 +418,7 @@ async function importAll(file) {
 function missing(text) { main.innerHTML = `<section class="band"><div class="wide"><h1>Not here</h1><p class="lead">${h(text)}</p><p class="acts"><a class="btn" href="#caps">See all caps</a></p></div></section>`; }
 
 function draw(keepScroll) {
-  const at = location.hash.slice(1) || 'caps', [, name, rest] = at.match(/^(caps|board|cap|makers|maker|unknown|map|check|add|edit|backup|main-start)(?:-(.+))?$/) || [];
+  const at = location.hash.slice(1) || 'caps', [, name, rest] = at.match(/^(caps|board|full|cap|makers|maker|unknown|map|check|add|edit|backup|main-start)(?:-(.+))?$/) || [];
   if (at === 'main-start') return;
   if (view === 'caps' && !keepScroll) homeScroll = scrollY;
   const was = view;
@@ -388,6 +428,7 @@ function draw(keepScroll) {
   delete main.dataset.field;
   document.title = 'Bottle cap wall';
   if (name === 'board') { if (col.board(rest)) remember('board', board = rest); home(); }
+  else if (name === 'full' && col.board(rest) && canTilt()) { remember('board', board = rest); full(rest, was); }
   else if (name === 'cap' && rest) capPage(rest);
   else if (name === 'makers') makers();
   else if (name === 'maker' && rest) makerPage(rest);
@@ -401,7 +442,7 @@ function draw(keepScroll) {
   const color = main.dataset.field || col.board(board)?.color || '#7a1e26';
   document.documentElement.style.setProperty('--field', color);
   $('meta[name=theme-color]').content = getComputedStyle($('#top')).backgroundColor;
-  const section = { cap: 'caps', board: 'caps', maker: 'makers', edit: 'caps' }[name] || name || 'caps';
+  const section = { cap: 'caps', board: 'caps', full: 'caps', maker: 'makers', edit: 'caps' }[name] || name || 'caps';
   $$('#nav a').forEach(a => a.getAttribute('href') === '#' + section ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const n = col.caps.filter(c => c.sure === 'no').length;
   $('#unknown-count').textContent = n || '';
@@ -452,8 +493,7 @@ document.addEventListener('click', async e => {
   const spot = e.target.closest('.hero .board a'), b = e.target.closest('[data-board]'), dot = e.target.closest('.dot'), jump = e.target.closest('[data-jump]'), job = e.target.closest('[data-do]')?.dataset.do;
   const id = location.hash.replace(/^#(cap|edit)-/, '');
   if (spot?.dataset.hole && placing) {
-    e.preventDefault(); const cap = placing, hole = spot.dataset.hole; placing = null;
-    if (await attempt(() => save(cap, { hole }), 'It is on the board.')) location.hash = 'cap-' + cap; else draw(true);
+    e.preventDefault(); putInHole(spot.dataset.hole);
   } else if (spot?.dataset.cap && matchMedia('(hover:none)').matches && peek.id !== spot.dataset.cap) { e.preventDefault(); peek(spot.dataset.cap); }
   if (b) { remember('board', board = b.dataset.board); if (location.hash.startsWith('#board-')) history.replaceState(null, '', '#caps'); const y = scrollY, x = $('.tabs').scrollLeft; draw(true); scrollTo(0, y); $('.tabs').scrollLeft = x; $(`[data-board="${board}"]`).focus({ preventScroll: true }); }
   if (dot) { filters.color = filters.color === dot.dataset.color ? '' : dot.dataset.color; results(); }
@@ -472,7 +512,8 @@ document.addEventListener('click', async e => {
   if (job === 'export') await attempt(async () => download(`cap-wall-backup-${today()}.json`, await exportAll(), 'application/json'));
 });
 document.addEventListener('keydown', e => {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input,textarea,select,canvas')) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input,textarea,select,.cut canvas')) return;
+  if (e.key === 'Escape' && $('#close-full')) return $('#close-full').click();
   const to = { ArrowLeft: 'prev', ArrowRight: 'next' }[e.key], a = to && $(`.steps a[rel=${to}]`);
   if (a) a.click();
   if (e.key === '/' && $('#q')) { e.preventDefault(); $('#q').focus(); }

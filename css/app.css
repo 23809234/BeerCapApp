@@ -235,6 +235,25 @@ dd { margin: 0; font-weight: 650; overflow-wrap: break-word }
 #toast button { min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--brass); font-weight: 700; text-decoration: underline; cursor: pointer }
 [data-mode=readonly] :is([data-do=fav], [data-do=place], #mine button, #save-cap, a[href^="#edit-"], .hole) { display: none }
 
+/* a board on the whole screen */
+.still { overflow: hidden }
+.bigview { touch-action: none; position: fixed; inset: 0; z-index: 6; background: var(--sheen), var(--field); color: var(--ivory); overflow: hidden }
+.bigview canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; opacity: 0; transition: opacity .3s }
+.bigview.ready canvas { opacity: 1 }
+.bigview canvas:active { cursor: grabbing }
+.bigview canvas:focus-visible { outline-offset: -4px }
+.bigview-top, .bigview-low { position: absolute; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 10px max(16px, 2vw); pointer-events: none }
+.bigview-top { top: 0; padding-top: max(10px, env(safe-area-inset-top)) } .bigview-low { bottom: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)) }
+.bigview-top h1, .bigview #peek { background: color-mix(in oklab, var(--field) 82%, #000); border-radius: 7px; padding: 6px 14px }
+.bigview-top h1 { font-size: 22px }
+.bigview .ghost, .tools button { pointer-events: auto; background: color-mix(in oklab, var(--field) 82%, #000) }
+.bigview #peek { pointer-events: auto; min-height: 48px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap }
+.tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: none } .tools span { display: flex }
+.tools button { min-width: 48px; min-height: 48px; padding: 0 14px; border: 2px solid currentColor; border-radius: 7px; font-weight: 600; cursor: pointer }
+.tools span button:first-child { border-radius: 7px 0 0 7px } .tools span button:last-child { border-radius: 0 7px 7px 0; margin-left: -2px }
+.tools [aria-pressed=true] { background: var(--ivory); color: var(--dark); border-color: var(--ivory) }
+.tools button:disabled { color: rgb(251 245 232 / .5); cursor: default }
+
 @media (min-width: 600px) and (max-width: 1079px) { .tabs { flex-wrap: wrap } }
 @media (min-width: 760px) {
   #more { display: none }
@@ -247,7 +266,7 @@ dd { margin: 0; font-weight: 650; overflow-wrap: break-word }
   .photo { justify-self: start }
   .check { grid-template-columns: minmax(300px, 420px) 1fr }
 }
-/* A mouse can hit the small caps on a wide screen. A finger on a tablet needs the zoom. */
+/* Without the full screen view: a mouse can hit the small caps on a wide screen, a finger on a tablet needs the zoom. */
 @media (min-width: 760px) and (pointer: fine) { #zoom { display: none } }
 @media (min-width: 600px) and (pointer: coarse) { .zoomed .board { width: max(1700px, 100%) } }
 @media (min-width: 1080px) {
@@ -282,4 +301,5 @@ dd { margin: 0; font-weight: 650; overflow-wrap: break-word }
   .shoot .acts { margin-top: 12px }
   #verdict { scroll-margin-top: 126px }
 }
+@media (max-width: 700px) { .bigview-low { flex-direction: column; align-items: stretch } .tools { justify-content: space-between } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } .grid a:hover .crown { transform: none } }
