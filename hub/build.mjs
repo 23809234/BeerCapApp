@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const hub = dirname(fileURLToPath(import.meta.url)), root = join(hub, '..'), dist = join(hub, 'dist');
 const apps = JSON.parse(readFileSync(join(hub, 'apps.json'), 'utf8'));
-const commit = (process.env.WORKERS_CI_COMMIT_SHA || (() => { try { return execSync('git rev-parse HEAD', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return 'local'; } })()).trim().slice(0, 7);
+// Cloudflare gives the branch name here when a build was not started by a push
+const commit = (/^[0-9a-f]{40}$/.test(process.env.WORKERS_CI_COMMIT_SHA) ? process.env.WORKERS_CI_COMMIT_SHA : (() => { try { return execSync('git rev-parse HEAD', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return 'local'; } })()).trim().slice(0, 7);
 const version = `${new Date().toISOString().slice(0, 10)} ${commit}`;
 
 function change(file, from, to) {
