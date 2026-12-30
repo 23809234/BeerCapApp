@@ -1,0 +1,8 @@
+{
+  "caps": {
+    "name": "Cap wall",
+    "folder": ".",
+    "files": ["index.html", "sw.js", "manifest.webmanifest", "css", "js", "data", "img"],
+    "icon": "img/icon.svg"
+  }
+}

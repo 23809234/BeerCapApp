@@ -1,0 +1,9 @@
+{
+  // Only for the tests: the same Worker with a stand-in for speech to text. Everything stays on this computer.
+  "name": "apps-test",
+  "main": "entry.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../dist", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "d1_databases": [{ "binding": "DB", "database_name": "test", "database_id": "test" }],
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

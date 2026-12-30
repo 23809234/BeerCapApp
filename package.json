@@ -1,0 +1,7 @@
+{
+  "name": "private-apps",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node hub/build.mjs", "deploy": "wrangler deploy", "test": "node hub/test/run.mjs" },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

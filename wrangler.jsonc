@@ -1,0 +1,14 @@
+{
+  // The private apps: one Cloudflare Worker serves them all. See hub/README.md.
+  "name": "apps",
+  "main": "hub/worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "node hub/build.mjs" },
+  "assets": { "directory": "hub/dist", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "d1_databases": [{ "binding": "DB" }],
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true }
+}
